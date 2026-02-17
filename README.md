@@ -11,12 +11,12 @@ A Laravel package for handling microservice communication via Azure Service Bus 
 - 🛡️ Error handling and logging
 - ⚡ Asynchronous message processing
 - 🔌 Simple integration with Laravel
-- ✨ Full Laravel 11 support
+- ✨ Full Laravel 11 & 12 support
 
 ## Requirements
 
 - PHP 8.2 or higher
-- Laravel 11.x
+- Laravel 11.x / 12.x
 - Redis extension (for Redis driver)
 
 ## Installation
@@ -25,13 +25,7 @@ A Laravel package for handling microservice communication via Azure Service Bus 
 composer require madmountainio/laravel-microservice-communicator
 ```
 
-For Laravel 11, ensure you're using the correct version:
-
-```bash
-composer require madmountainio/laravel-microservice-communicator "^2.0"
-```
-
-The package will automatically register its service provider in Laravel 11's new service provider discovery system.
+The package will automatically register its service provider via Laravel's package discovery.
 
 ## Configuration
 
@@ -57,12 +51,13 @@ REDIS_STREAM_CONNECTION=default
 REDIS_STREAM_GROUP=your_app_group
 ```
 
-## Usage with Laravel 11
+## Usage
 
 ### Basic Usage with Dependency Injection
 
 ```php
 use MadMountainIo\MicroserviceCommunicator\MicroserviceCommunicationManager;
+use MadMountainIo\MicroserviceCommunicator\Messages\ServiceBusMessage;
 
 class YourService
 {
@@ -81,7 +76,18 @@ class YourService
         ]);
     }
 
+    // Azure driver: callback receives ServiceBusMessage
     public function listenForMessages(): void
+    {
+        $this->communicator->subscribe('topic-name', function(ServiceBusMessage $message): void {
+            logger()->info('Received message', $message->getBody());
+            // Process your message
+            // Message is automatically completed after callback returns
+        });
+    }
+
+    // Redis driver: callback receives decoded array
+    public function listenForRedisMessages(): void
     {
         $this->communicator->subscribe('topic-name', function(array $message): void {
             logger()->info('Received message', $message);
@@ -91,7 +97,7 @@ class YourService
 }
 ```
 
-### Using with Laravel 11 Jobs
+### Using with Jobs
 
 ```php
 use Illuminate\Bus\Queueable;
@@ -119,7 +125,7 @@ class ProcessMessage implements ShouldQueue
 }
 ```
 
-### Using with Laravel 11 Events
+### Using with Events
 
 ```php
 use Illuminate\Foundation\Events\Dispatchable;
@@ -143,7 +149,7 @@ public function boot(): void
 }
 ```
 
-### Command Line Consumer with Laravel 11
+### Command Line Consumer
 
 ```php
 use Illuminate\Console\Command;
@@ -155,15 +161,16 @@ class ConsumeMessages extends Command
     
     public function handle(MicroserviceCommunicationManager $communicator): void
     {
-        $communicator->subscribe($this->argument('topic'), function(array $message): void {
-            $this->info('Processing message: ' . json_encode($message));
+        // Azure driver example (Redis driver receives array instead)
+        $communicator->subscribe($this->argument('topic'), function(ServiceBusMessage $message): void {
+            $this->info('Processing message: ' . json_encode($message->getBody()));
             // Process message
         });
     }
 }
 ```
 
-## Testing with Laravel 11
+## Testing
 
 The package includes Pest tests. To run them:
 
@@ -173,7 +180,7 @@ composer test
 
 ### Writing Tests
 
-Example using Laravel 11's new testing features:
+Example:
 
 ```php
 use MadMountainIo\MicroserviceCommunicator\MicroserviceCommunicationManager;
@@ -194,7 +201,7 @@ test('message is published successfully', function () {
 });
 ```
 
-## Error Handling in Laravel 11
+## Error Handling
 
 ```php
 use MadMountainIo\MicroserviceCommunicator\Exceptions\BrokerException;
@@ -210,7 +217,7 @@ try {
         'trace' => $e->getTrace()
     ]);
     
-    report($e); // Uses Laravel 11's error reporting
+    report($e);
 }
 ```
 
@@ -218,7 +225,7 @@ try {
 
 Contributions are welcome! Please feel free to submit a Pull Request. Make sure to:
 
-1. Follow Laravel 11 coding standards
+1. Follow Laravel coding standards
 2. Add tests for new features
 3. Update documentation
 4. Follow semantic versioning
